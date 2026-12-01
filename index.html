@@ -871,6 +871,23 @@
     <div style="margin-top:8px;font-size:0.82rem;font-weight:700;">Night Shift Differential ($/hr)</div>
     <input type="number" class="field-input" id="shiftDiff" step="0.01" min="0" placeholder="e.g. 1.50" />
     <button class="action-btn" id="savePayBtn" style="width:100%;margin-top:12px;" onclick="savePaySettings()">Save Pay Settings</button>
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid #cbd5e1;">
+      <div class="section-top">
+        <span class="section-title">Mid-Year Raises / Rate Changes</span>
+        <button class="lock-btn" id="raiseLockBtn" onclick="toggleRaiseLock()">🔒 Protected</button>
+      </div>
+      <div class="row-inputs">
+        <input type="date" id="raiseDate" min="2027-01-01" max="2027-12-31" />
+        <input type="number" id="raiseRate" step="0.01" min="0" placeholder="New Base ($)" />
+      </div>
+      <div class="row-inputs">
+        <input type="number" id="raiseDiff" step="0.01" min="0" placeholder="New Diff ($ optional)" />
+        <button class="action-btn" onclick="addPayRaise()">Add Raise</button>
+      </div>
+      <div id="payRaisesList"></div>
+      <div class="helper-tip">Optional: Add raises (e.g., March or August). Earlier dates stay at your prior rate.</div>
+    </div>
+
   </div>
 </div>
 
@@ -927,6 +944,26 @@
 
   function formatKey(y, m, d) {
     return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  if (!state.pay.raises) state.pay.raises = [];
+  let raiseUnlocked = false;
+  let pendingDelRaiseIdx = null;
+
+  function getRateOnDate(dateKey) {
+    const isNight = (state.pay.team === "B" || state.pay.team === "D");
+    let base = Number(state.pay.rate || 0);
+    let diff = isNight ? Number(state.pay.diff || 0) : 0;
+    const sorted = [...(state.pay.raises || [])].sort((a, b) => a.date.localeCompare(b.date));
+    sorted.forEach(r => {
+      if (dateKey >= r.date) {
+        if (Number(r.rate) > 0) base = Number(r.rate);
+        if (r.diff !== "" && r.diff !== null && r.diff !== undefined && Number(r.diff) >= 0) {
+          diff = isNight ? Number(r.diff) : 0;
+        }
+      }
+    });
+    return base + diff;
   }
 
   function getOppositeTeamCode(myTeam) {
@@ -1202,20 +1239,18 @@
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-    function calculatePaydayEstimate(payMonth, payDay) {
+  function calculatePaydayEstimate(payMonth, payDay) {
     const payUTC = Date.UTC(2027, payMonth, payDay);
     const periodEndUTC = payUTC - 5 * 86400000;
     const periodStartUTC = periodEndUTC - 13 * 86400000;
 
     const myTeam = state.pay.team || "A";
     const myColor = (myTeam === "A" || myTeam === "B") ? "blue" : "red";
-    const isNight = (myTeam === "B" || myTeam === "D");
-    const baseRate = Number(state.pay.rate || 0);
-    const diffRate = isNight ? Number(state.pay.diff || 0) : 0;
-    const effectiveStraightRate = baseRate + diffRate;
 
     let totalRegHrs = 0, totalOtHrs = 0, totalDtHrs = 0;
+    let regPay = 0, otPay = 0, dtPay = 0;
     let ptoHrs = 0, vacHrs = 0, sickHrs = 0, holHrs = 0;
+    let ptoPay = 0, vacPay = 0, sickPay = 0, holPay = 0;
 
     for (let w = 0; w < 2; w++) {
       let weekWorked = 0;
@@ -1228,48 +1263,58 @@
         const dayNum = dt.getUTCDate();
         const info = getDayInfo(m, dayNum);
         const key = info.key;
+        const dayRate = getRateOnDate(key);
+
         const dayTO = state.timeOff[key] || [];
         let dayLoggedOffHrs = 0;
         dayTO.forEach(item => {
           const h = Number(item.hours);
           dayLoggedOffHrs += h;
-          if (item.type === "PTO") ptoHrs += h;
-          if (item.type === "VAC") vacHrs += h;
-          if (item.type === "SICK") sickHrs += h;
+          if (item.type === "PTO") { ptoHrs += h; ptoPay += h * dayRate; }
+          if (item.type === "VAC") { vacHrs += h; vacPay += h * dayRate; }
+          if (item.type === "SICK") { sickHrs += h; sickPay += h * dayRate; }
         });
 
         const dayOT = state.otShifts[key] || [];
         let dayExtraWorkedHrs = 0;
         dayOT.forEach(item => { dayExtraWorkedHrs += Number(item.hours); });
 
-                if (info.team === myColor) {
-       if (info.kind === "holiday") {
-         holHrs += 12;
-       } else if (info.kind === "work") {
-         const worked = Math.max(0, 12 - dayLoggedOffHrs);
-         if (isSixthConsecutiveFriOrSat(m, dayNum)) totalDtHrs += worked;
-         else weekWorked += worked;
-       }
-     } else if (dayExtraWorkedHrs > 0) {
-       if (isSixthConsecutiveFriOrSat(m, dayNum)) totalDtHrs += dayExtraWorkedHrs;
-       else weekWorked += dayExtraWorkedHrs;
-     }
+        let regOrOtWorked = 0;
+        if (info.team === myColor) {
+          if (info.kind === "holiday") {
+            holHrs += 12;
+            holPay += 12 * dayRate;
+          } else if (info.kind === "work") {
+            const worked = Math.max(0, 12 - dayLoggedOffHrs);
+            if (isSixthConsecutiveFriOrSat(m, dayNum)) {
+              totalDtHrs += worked;
+              dtPay += worked * dayRate * 2.0;
+            } else {
+              regOrOtWorked = worked;
+            }
+          }
+        } else if (dayExtraWorkedHrs > 0) {
+          if (isSixthConsecutiveFriOrSat(m, dayNum)) {
+            totalDtHrs += dayExtraWorkedHrs;
+            dtPay += dayExtraWorkedHrs * dayRate * 2.0;
+          } else {
+            regOrOtWorked = dayExtraWorkedHrs;
+          }
+        }
 
-
+        if (regOrOtWorked > 0) {
+          const regPart = Math.max(0, Math.min(regOrOtWorked, 40 - weekWorked));
+          const otPart = regOrOtWorked - regPart;
+          totalRegHrs += regPart;
+          totalOtHrs += otPart;
+          regPay += regPart * dayRate;
+          otPay += otPart * dayRate * 1.5;
+          weekWorked += regOrOtWorked;
+        }
       }
-      totalRegHrs += Math.min(40, weekWorked);
-      totalOtHrs += Math.max(0, weekWorked - 40);
     }
 
-    const regPay = totalRegHrs * effectiveStraightRate;
-    const otPay = totalOtHrs * (effectiveStraightRate * 1.5);
-    const dtPay = totalDtHrs * (effectiveStraightRate * 2.0);
-    const ptoPay = ptoHrs * effectiveStraightRate;
-    const vacPay = vacHrs * effectiveStraightRate;
-    const sickPay = sickHrs * effectiveStraightRate;
-    const holPay = holHrs * effectiveStraightRate;
     const grossPay = regPay + otPay + dtPay + ptoPay + vacPay + sickPay + holPay;
-
     const startDt = new Date(periodStartUTC);
     const endDt = new Date(periodEndUTC);
     const fmt = (d) => `${MONTHS[d.getUTCMonth()].slice(0,3)} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
@@ -1284,7 +1329,6 @@
       grossPay
     };
   }
-
 
   function openDayModal(month, day, info) {
     selectedKey = info.key;
@@ -1735,6 +1779,7 @@ function openPointsModal() {
     document.getElementById("baseRate").value = state.pay.rate || "";
     document.getElementById("shiftDiff").value = state.pay.diff || "";
     updatePayModalUI();
+renderPayRaisesList();
     document.getElementById("payModal").classList.add("open");
   }
 
@@ -1775,6 +1820,58 @@ function openPointsModal() {
     state.pay.locked = true;
     saveState();
     closePayModal();
+  }
+  function toggleRaiseLock() {
+    raiseUnlocked = !raiseUnlocked;
+    pendingDelRaiseIdx = null;
+    renderPayRaisesList();
+  }
+
+  function addPayRaise() {
+    const date = document.getElementById("raiseDate").value;
+    const rate = Number(document.getElementById("raiseRate").value || 0);
+    const diffRaw = document.getElementById("raiseDiff").value;
+    if (!date) { alert("Please select the effective date of the raise."); return; }
+    if (rate <= 0) { alert("Please enter the new base hourly rate."); return; }
+    state.pay.raises.push({ date, rate, diff: diffRaw === "" ? null : Number(diffRaw) });
+    document.getElementById("raiseDate").value = "";
+    document.getElementById("raiseRate").value = "";
+    document.getElementById("raiseDiff").value = "";
+    raiseUnlocked = false;
+    pendingDelRaiseIdx = null;
+    saveState();
+    renderPayRaisesList();
+  }
+
+  function removePayRaise(idx) {
+    if (!raiseUnlocked) return;
+    if (pendingDelRaiseIdx !== idx) {
+      pendingDelRaiseIdx = idx;
+      renderPayRaisesList();
+      return;
+    }
+    state.pay.raises.splice(idx, 1);
+    pendingDelRaiseIdx = null;
+    saveState();
+    renderPayRaisesList();
+  }
+
+  function renderPayRaisesList() {
+    const btn = document.getElementById("raiseLockBtn");
+    if (!btn) return;
+    btn.textContent = raiseUnlocked ? "🔓 Editing Unlocked" : "🔒 Protected";
+    btn.className = `lock-btn ${raiseUnlocked ? "unlocked" : ""}`;
+    const listEl = document.getElementById("payRaisesList");
+    const sorted = (state.pay.raises || []).map((r, idx) => ({ ...r, idx })).sort((a, b) => a.date.localeCompare(b.date));
+    listEl.innerHTML = sorted.map(r => {
+      let delHtml = "";
+      if (raiseUnlocked) {
+        const isConf = pendingDelRaiseIdx === r.idx;
+        delHtml = `<button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="removePayRaise(${r.idx})">${isConf ? "Tap Again" : "Remove"}</button>`;
+      }
+      const diffTxt = (r.diff !== null && r.diff !== undefined) ? ` + $${Number(r.diff).toFixed(2)} diff` : "";
+      return `<div class="entry-item"><span><strong>${r.date}</strong> → $${Number(r.rate).toFixed(2)}/hr${diffTxt}</span>${delHtml}</div>`;
+    }).join("");
   }
 
   function exportBackup() {
@@ -1860,7 +1957,6 @@ function openPointsModal() {
     const isNight = (myTeam === "B" || myTeam === "D");
     const baseRate = Number(state.pay.rate || 0);
     const diffRate = isNight ? Number(state.pay.diff || 0) : 0;
-    const straightRate = baseRate + diffRate;
 
     const now = new Date();
     const todayUTC = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1871,6 +1967,7 @@ function openPointsModal() {
     let ptoAll = 0, vacAll = 0, sickAll = 0;
     let regHrsYtd = 0, otHrsYtd = 0, dtHrsYtd = 0;
     let regHrsYear = 0, otHrsYear = 0, dtHrsYear = 0;
+    let payYtd = 0, payYear = 0;
 
     const jan1 = new Date(Date.UTC(2027, 0, 1));
     const startSunUTC = Date.UTC(2027, 0, 1) - jan1.getUTCDay() * 86400000;
@@ -1888,12 +1985,15 @@ function openPointsModal() {
         const dayNum = dt.getUTCDate();
         const info = getDayInfo(m, dayNum);
         const key = info.key;
+        const dayRate = getRateOnDate(key);
 
         const dayTO = state.timeOff[key] || [];
         let offHrs = 0;
         dayTO.forEach(item => {
           const h = Number(item.hours);
           offHrs += h;
+          payYear += h * dayRate;
+          if (isPastOrToday) payYtd += h * dayRate;
           if (item.type === "PTO") { ptoAll += h; if (isPastOrToday) ptoYtd += h; }
           if (item.type === "VAC") { vacAll += h; if (isPastOrToday) vacYtd += h; }
           if (item.type === "SICK") { sickAll += h; if (isPastOrToday) sickYtd += h; }
@@ -1903,52 +2003,60 @@ function openPointsModal() {
           ? state.otShifts[key].reduce((sum, item) => sum + Number(item.hours || 0), 0)
           : 0;
 
-            if (info.team === myColor) {
-       if (info.kind === "holiday") {
-         holFullYear += 12;
-         if (isPastOrToday) holYtd += 12;
-       } else if (info.kind === "work") {
-         schedFullYear += 12;
-         const netWorked = Math.max(0, 12 - offHrs);
-         if (isSixthConsecutiveFriOrSat(m, dayNum)) {
-           dtHrsYear += netWorked;
-           if (isPastOrToday) { workedYtd += netWorked; dtHrsYtd += netWorked; }
-           else { remSched += netWorked; }
-         } else {
-           wkWorkedYear += netWorked;
-           if (isPastOrToday) { workedYtd += netWorked; wkWorkedYtd += netWorked; }
-           else { remSched += netWorked; }
-         }
-       }
-     } else if (extraOt > 0) {
-       if (isSixthConsecutiveFriOrSat(m, dayNum)) {
-         dtHrsYear += extraOt;
-         if (isPastOrToday) { workedYtd += extraOt; dtHrsYtd += extraOt; }
-       } else {
-         wkWorkedYear += extraOt;
-         if (isPastOrToday) { workedYtd += extraOt; wkWorkedYtd += extraOt; }
-       }
-     }
+        let regOrOtWorked = 0;
+        if (info.team === myColor) {
+          if (info.kind === "holiday") {
+            holFullYear += 12;
+            payYear += 12 * dayRate;
+            if (isPastOrToday) { holYtd += 12; payYtd += 12 * dayRate; }
+          } else if (info.kind === "work") {
+            schedFullYear += 12;
+            const netWorked = Math.max(0, 12 - offHrs);
+            if (isSixthConsecutiveFriOrSat(m, dayNum)) {
+              dtHrsYear += netWorked;
+              payYear += netWorked * dayRate * 2.0;
+              if (isPastOrToday) { workedYtd += netWorked; dtHrsYtd += netWorked; payYtd += netWorked * dayRate * 2.0; }
+              else { remSched += netWorked; }
+            } else {
+              regOrOtWorked = netWorked;
+              if (isPastOrToday) { workedYtd += netWorked; }
+              else { remSched += netWorked; }
+            }
+          }
+        } else if (extraOt > 0) {
+          if (isSixthConsecutiveFriOrSat(m, dayNum)) {
+            dtHrsYear += extraOt;
+            payYear += extraOt * dayRate * 2.0;
+            if (isPastOrToday) { workedYtd += extraOt; dtHrsYtd += extraOt; payYtd += extraOt * dayRate * 2.0; }
+          } else {
+            regOrOtWorked = extraOt;
+            if (isPastOrToday) { workedYtd += extraOt; }
+          }
+        }
 
+        if (regOrOtWorked > 0) {
+          const regYearPart = Math.max(0, Math.min(regOrOtWorked, 40 - wkWorkedYear));
+          const otYearPart = regOrOtWorked - regYearPart;
+          regHrsYear += regYearPart;
+          otHrsYear += otYearPart;
+          payYear += regYearPart * dayRate + otYearPart * dayRate * 1.5;
+          wkWorkedYear += regOrOtWorked;
+
+          if (isPastOrToday) {
+            const regYtdPart = Math.max(0, Math.min(regOrOtWorked, 40 - wkWorkedYtd));
+            const otYtdPart = regOrOtWorked - regYtdPart;
+            regHrsYtd += regYtdPart;
+            otHrsYtd += otYtdPart;
+            payYtd += regYtdPart * dayRate + otYtdPart * dayRate * 1.5;
+            wkWorkedYtd += regOrOtWorked;
+          }
+        }
       }
-
-      regHrsYtd += Math.min(40, wkWorkedYtd);
-      otHrsYtd += Math.max(0, wkWorkedYtd - 40);
-      regHrsYear += Math.min(40, wkWorkedYear);
-      otHrsYear += Math.max(0, wkWorkedYear - 40);
     }
 
-    const payYtd =
-      (regHrsYtd + ptoYtd + vacYtd + sickYtd + holYtd) * straightRate +
-      (otHrsYtd * straightRate * 1.5) +
-      (dtHrsYtd * straightRate * 2.0);
-
-    const payYear =
-      (regHrsYear + ptoAll + vacAll + sickAll + holFullYear) * straightRate +
-      (otHrsYear * straightRate * 1.5) +
-      (dtHrsYear * straightRate * 2.0);
-
-    document.getElementById("sumTeamSubtitle").textContent = `Team ${myTeam} • Rate: $${baseRate.toFixed(2)}/hr${isNight ? ` + $${diffRate.toFixed(2)} diff` : ""}`;
+    const raiseCount = (state.pay.raises || []).length;
+    const raiseNote = raiseCount > 0 ? ` • ${raiseCount} raise${raiseCount > 1 ? "s" : ""}` : "";
+    document.getElementById("sumTeamSubtitle").textContent = `Team ${myTeam} • Start Rate: $${baseRate.toFixed(2)}/hr${isNight ? ` + $${diffRate.toFixed(2)} diff` : ""}${raiseNote}`;
     document.getElementById("sumSchedHrs").textContent = `${schedFullYear} hrs`;
     document.getElementById("sumWorkedYtd").textContent = `${workedYtd} hrs`;
     document.getElementById("sumRemHrs").textContent = `${remSched} hrs`;
@@ -1970,10 +2078,11 @@ function openPointsModal() {
   }
 
 
+
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calender • Built by Jerry F. • v26.5
+  2027 Jersey Shore Plant Calender • Built by Jerry F. • v26.6
 </footer>
 
 </body>
