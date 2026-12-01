@@ -590,7 +590,14 @@
 <header>
   <div class="header-inner">
         <h1 id="appHeaderTitle">2027 Jersey Shore Calendar</h1>
-    <div class="subtitle">Teams A, B, C &amp; D • Built by Employees</div>
+       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+      <div class="subtitle" style="margin-bottom:0;">Teams A, B, C &amp; D</div>
+      <div style="display:flex; gap:6px;">
+        <button class="mini-btn" style="padding:4px 8px; font-size:0.72rem;" onclick="exportBackup()">Export Backup</button>
+        <button class="mini-btn" style="padding:4px 8px; font-size:0.72rem;" onclick="document.getElementById('importFile').click()">Restore Backup</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </div>
 
     <div class="top-controls">
       <select id="teamFilter" onchange="renderCalendar()">
@@ -649,11 +656,7 @@
 
   <div class="calendar-grid" id="calendarGrid"></div>
 
-  <div class="backup-bar">
-    <button class="mini-btn" onclick="exportBackup()">Export Backup</button>
-    <button class="mini-btn" onclick="document.getElementById('importFile').click()">Restore Backup</button>
-    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
-  </div>
+  
 
    <div class="guide-card">
     <h3>How to Use This Calendar App</h3>
@@ -1969,7 +1972,7 @@ function openPointsModal() {
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Schedule • Built by Jerry Farr. • v26.2
+  2027 Jersey Shore Plant Schedule • Built by Jerry Farr. • v26.4
 </footer>
 
 </body>
