@@ -324,6 +324,12 @@
       color: #ffffff;
       border: 1px solid #7f1d1d;
     }
+    .day-tag.note-tag {
+      background: #facc15;
+      color: #0f172a;
+      border: 1px solid #854d0e;
+    }
+
 
        .day-tag.us-hol-tag {
       background: rgba(255, 255, 255, 0.94);
@@ -649,6 +655,8 @@
     <div class="legend-item"><span class="day-tag ot-tag" style="font-size:0.68rem;padding:2px 5px;">OT</span> Extra Shift</div>
     <div class="legend-item"><span class="day-tag dt-tag" style="font-size:0.68rem;padding:2px 5px;">DT</span> 6th-Day Double</div>
     <div class="legend-item"><span class="day-tag pt-tag" style="font-size:0.68rem;padding:2px 5px;">PT</span> Attendance Point</div>
+    <div class="legend-item"><span class="day-tag note-tag" style="font-size:0.68rem;padding:2px 5px;">NOTE</span> Note / Appt</div>
+
 
 
   </div>
@@ -1262,19 +1270,16 @@
           stack.appendChild(ptTag);
         }
 
+                const notes = state.notes[info.key] || [];
+        if (notes.length > 0) {
+          const noteTag = document.createElement("span");
+          noteTag.className = "day-tag note-tag";
+          noteTag.textContent = notes.length > 1 ? `NOTE (${notes.length})` : "NOTE";
+          stack.appendChild(noteTag);
+        }
+
         if (stack.children.length > 0) cell.appendChild(stack);
 
-        const notes = state.notes[info.key] || [];
-        if (notes.length > 0) {
-          const dots = document.createElement("div");
-          dots.className = "dots-row";
-          notes.forEach(() => {
-            const dot = document.createElement("span");
-            dot.className = "note-dot";
-            dots.appendChild(dot);
-          });
-          cell.appendChild(dots);
-        }
 
         cell.onclick = () => openDayModal(m, d, info);
         daysGrid.appendChild(cell);
@@ -2213,7 +2218,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.2
 </footer>
 
 </body>
