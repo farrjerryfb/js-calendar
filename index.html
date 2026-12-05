@@ -1473,8 +1473,33 @@
 
     document.getElementById("noteInput").value = "";
     renderDayModalLists();
+    pushModalHistory();
     document.getElementById("dayModal").classList.add("open");
+
   }
+  let modalHistoryPushed = false;
+
+  function pushModalHistory() {
+    if (!modalHistoryPushed) {
+      history.pushState({ jspModal: true }, "");
+      modalHistoryPushed = true;
+    }
+  }
+
+  function closeAllModalsFromBack() {
+    ["dayModal", "balancesModal", "toHistoryModal", "pointsModal", "payModal", "summaryModal"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+    });
+    selectedKey = null;
+    modalHistoryPushed = false;
+  }
+
+  window.addEventListener("popstate", () => {
+    if (modalHistoryPushed) {
+      closeAllModalsFromBack();
+    }
+  });
 
   function closeDayModal() {
     document.getElementById("dayModal").classList.remove("open");
@@ -1633,7 +1658,9 @@
       }).join("");
     }
 
+        pushModalHistory();
     document.getElementById("toHistoryModal").classList.add("open");
+
   }
 
   function closeToHistoryModal() {
@@ -1646,6 +1673,7 @@ function openPointsModal() {
     document.getElementById("carryPtDate").value = "";
     document.getElementById("carryPtReason").value = "";
     renderPointsModalList();
+    pushModalHistory();
     document.getElementById("pointsModal").classList.add("open");
   }
 
@@ -1819,7 +1847,9 @@ function openPointsModal() {
     document.getElementById("startVac").value = state.balances.VAC || "";
     document.getElementById("startSick").value = state.balances.SICK || "";
     updateBalModalUI();
+       pushModalHistory();
     document.getElementById("balancesModal").classList.add("open");
+
   }
 
   function closeBalancesModal() {
@@ -1871,6 +1901,7 @@ function openPointsModal() {
     document.getElementById("shiftDiff").value = state.pay.diff || "";
     updatePayModalUI();
 renderPayRaisesList();
+    pushModalHistory();
     document.getElementById("payModal").classList.add("open");
   }
 
@@ -2233,6 +2264,7 @@ renderPayRaisesList();
     document.getElementById("sumPayYtd").textContent = `$${payYtd.toFixed(2)}`;
     document.getElementById("sumPayYear").textContent = `$${payYear.toFixed(2)}`;
 
+    pushModalHistory();
     document.getElementById("summaryModal").classList.add("open");
   }
 
@@ -2241,7 +2273,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.3
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.4
 </footer>
 
 </body>
