@@ -807,7 +807,11 @@
 
 
     <div class="section-box">
-      <div class="section-title">Appointments &amp; Notes</div>
+            <div class="section-top">
+        <span class="section-title">Appointments &amp; Notes</span>
+        <button class="lock-btn" id="noteLockBtn" onclick="toggleNoteLock()">🔒 Protected</button>
+      </div>
+
       <div id="dayNotesList"></div>
       <textarea id="noteInput" placeholder="Add appointment, reminder, or shift note..."></textarea>
       <button class="action-btn" style="width:100%;margin-top:6px;" onclick="addNote()">Save Note</button>
@@ -985,6 +989,7 @@
   let otUnlocked = false;
   let pendingDelTimeOffIdx = null;
   let pendingDelOtIdx = null;
+  let noteUnlocked = false;
   let pendingDelNoteIdx = null;
     ptUnlocked = false;
     pendingDelPtIdx = null;
@@ -1535,12 +1540,21 @@
     }).join("");
 
 
-        const nList = document.getElementById("dayNotesList");
+           const noteLockBtn = document.getElementById("noteLockBtn");
+    noteLockBtn.textContent = noteUnlocked ? "🔓 Editing Unlocked" : "🔒 Protected";
+    noteLockBtn.className = `lock-btn ${noteUnlocked ? "unlocked" : ""}`;
+
+    const nList = document.getElementById("dayNotesList");
     const notes = state.notes[selectedKey] || [];
     nList.innerHTML = notes.map((txt, idx) => {
-      const isConf = pendingDelNoteIdx === idx;
-      return `<div class="entry-item"><span>${txt}</span><button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="removeNote(${idx})">${isConf ? "Tap Again to Confirm" : "Delete"}</button></div>`;
+      let delHtml = "";
+      if (noteUnlocked) {
+        const isConf = pendingDelNoteIdx === idx;
+        delHtml = `<button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="removeNote(${idx})">${isConf ? "Tap Again to Confirm" : "Remove"}</button>`;
+      }
+      return `<div class="entry-item"><span>${txt}</span>${delHtml}</div>`;
     }).join("");
+
 
     document.getElementById("calOtBtn").style.display = otItems.length > 0 ? "block" : "none";
     document.getElementById("calToBtn").style.display = items.length > 0 ? "block" : "none";
@@ -1760,6 +1774,12 @@ function openPointsModal() {
     renderCalendar();
   }
 
+    function toggleNoteLock() {
+    noteUnlocked = !noteUnlocked;
+    pendingDelNoteIdx = null;
+    renderDayModalLists();
+  }
+
   function addNote() {
     if (!selectedKey) return;
     const inp = document.getElementById("noteInput");
@@ -1768,6 +1788,7 @@ function openPointsModal() {
     if (!state.notes[selectedKey]) state.notes[selectedKey] = [];
     state.notes[selectedKey].push(val);
     inp.value = "";
+    noteUnlocked = false;
     pendingDelNoteIdx = null;
     saveState();
     renderDayModalLists();
@@ -1775,6 +1796,7 @@ function openPointsModal() {
   }
 
   function removeNote(idx) {
+    if (!noteUnlocked) return;
     if (pendingDelNoteIdx !== idx) {
       pendingDelNoteIdx = idx;
       renderDayModalLists();
@@ -1787,6 +1809,7 @@ function openPointsModal() {
     renderDayModalLists();
     renderCalendar();
   }
+
 
   function openBalancesModal() {
     const hasExisting = (state.balances.PTO > 0 || state.balances.VAC > 0 || state.balances.SICK > 0);
@@ -2218,7 +2241,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.2
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.3
 </footer>
 
 </body>
