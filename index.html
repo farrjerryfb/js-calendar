@@ -685,6 +685,8 @@
       <li><strong>Biweekly Paydays (<span class="day-tag pay-tag" style="font-size:0.65rem;">PAY</span>):</strong> Tap any payday square (starting <strong>Jan 14, 2027</strong>) to view your 2-week gross pay breakdown, including regular hours, 1.5x overtime, shift differential, and paid holidays.</li>
       <li><strong>2027 Year Summary:</strong> Tap <strong>Year Summary</strong> in the tracker box to view your full-year scheduled hours, hours worked so far, overtime totals, remaining PTO/VAC/SICK balances, and year-to-date vs. projected annual gross pay.</li>
             <li><strong>Auto-Save &amp; Backups:</strong> Everything you enter saves automatically on your phone. Starting hours, pay rates, and entries are locked against accidental taps (tap <strong>🔒 Protected</strong> to edit), and you can use <strong>Export Backup</strong> at the top anytime if you switch phones or want a spare backup file.</li>
+      <li><strong>Phone Lock-Screen Reminders (📅 Add to Phone Calendar):</strong> After logging an overtime shift, time off, attendance point, or note, tap the <strong>📅 Add to Phone Calendar</strong> button in that box and tap <strong>Open → Save</strong>—it sends the event (or 12-month point roll-off date) straight into your phone's built-in calendar app with a reminder alarm, no extra apps needed.</li>
+
 
     </ul>
   </div>
@@ -737,7 +739,9 @@
         </select>
         <button class="action-btn ot-btn" onclick="addOtShift()">Add OT</button>
       </div>
-      <div id="dayOtList"></div>
+           <div id="dayOtList"></div>
+      <button type="button" class="mini-btn" id="calOtBtn" style="display:none; width:100%; margin-top:6px; background:#d1fae5; border-color:#6ee7b7; color:#065f46;" onclick="exportToPhoneCal('ot')">📅 Add Overtime to Phone Calendar</button>
+
       <div class="helper-tip" id="otHelperText">Adds to worked hours for the week (1.5x applies after 40 worked hours).</div>
     </div>
 
@@ -768,7 +772,9 @@
         </select>
         <button class="action-btn" onclick="addTimeOff()">Add</button>
       </div>
-      <div id="dayTimeOffList"></div>
+            <div id="dayTimeOffList"></div>
+      <button type="button" class="mini-btn" id="calToBtn" style="display:none; width:100%; margin-top:6px; background:#dbeafe; border-color:#93c5fd; color:#1e40af;" onclick="exportToPhoneCal('timeoff')">📅 Add Time Off to Phone Calendar</button>
+
     </div>
 
     <div class="section-box" style="background:#fef2f2;border-color:#fecaca;">
@@ -786,7 +792,9 @@
         <input type="text" id="ptReason" placeholder="Reason (optional)" />
         <button class="action-btn" style="background:#dc2626;" onclick="addAttendancePoint()">Add</button>
       </div>
-      <div id="dayPointsList"></div>
+            <div id="dayPointsList"></div>
+      <button type="button" class="mini-btn" id="calPtBtn" style="display:none; width:100%; margin-top:6px; background:#fee2e2; border-color:#fca5a5; color:#991b1b;" onclick="exportToPhoneCal('points')">📅 Add Point Roll-Off to Phone Calendar</button>
+
     </div>
 
 
@@ -795,6 +803,8 @@
       <div id="dayNotesList"></div>
       <textarea id="noteInput" placeholder="Add appointment, reminder, or shift note..."></textarea>
       <button class="action-btn" style="width:100%;margin-top:6px;" onclick="addNote()">Save Note</button>
+      <button type="button" class="mini-btn" id="calNoteBtn" style="display:none; width:100%; margin-top:6px;" onclick="exportToPhoneCal('notes')">📅 Add Note to Phone Calendar</button>
+
       <div class="helper-tip">Tip: Select PTO, VAC, or SICK above in 1–12 hour increments. Using paid time off on a 48-hr week reduces worked hours below 40 and removes overtime for that week.</div>
     </div>
   </div>
@@ -1520,12 +1530,17 @@
     }).join("");
 
 
-    const nList = document.getElementById("dayNotesList");
+        const nList = document.getElementById("dayNotesList");
     const notes = state.notes[selectedKey] || [];
     nList.innerHTML = notes.map((txt, idx) => {
       const isConf = pendingDelNoteIdx === idx;
       return `<div class="entry-item"><span>${txt}</span><button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="removeNote(${idx})">${isConf ? "Tap Again to Confirm" : "Delete"}</button></div>`;
     }).join("");
+
+    document.getElementById("calOtBtn").style.display = otItems.length > 0 ? "block" : "none";
+    document.getElementById("calToBtn").style.display = items.length > 0 ? "block" : "none";
+    document.getElementById("calPtBtn").style.display = dayPts.length > 0 ? "block" : "none";
+    document.getElementById("calNoteBtn").style.display = notes.length > 0 ? "block" : "none";
   }
 
   function togglePtLock() {
@@ -1533,6 +1548,7 @@
     pendingDelPtIdx = null;
     renderDayModalLists();
   }
+
 
   function addAttendancePoint() {
     if (!selectedKey) return;
@@ -1920,6 +1936,74 @@ renderPayRaisesList();
       return `<div class="entry-item"><span><strong>${r.date}</strong> → $${Number(r.rate).toFixed(2)}/hr${diffTxt}</span>${delHtml}</div>`;
     }).join("");
   }
+  function exportToPhoneCal(kind) {
+    if (!selectedKey) return;
+    let targetDate = selectedKey;
+    let title = "Jersey Shore Plant Reminder";
+    let details = "2027 Jersey Shore Plant Calendar";
+
+    if (kind === "ot") {
+      const items = state.otShifts[selectedKey] || [];
+      if (!items.length) return;
+      const hrs = items.reduce((s, x) => s + Number(x.hours || 0), 0);
+      title = `Extra Overtime Shift (Team ${items[0].coverTeam}) - ${hrs} hrs`;
+      details = `Covering Team ${items[0].coverTeam} (${hrs} hrs) at Jersey Shore Plant.`;
+    } else if (kind === "timeoff") {
+      const items = state.timeOff[selectedKey] || [];
+      if (!items.length) return;
+      const summary = items.map(x => `${x.type} (${x.hours}h)`).join(", ");
+      title = `Time Off: ${summary} - Jersey Shore`;
+      details = `Scheduled ${summary} on ${selectedKey}.`;
+    } else if (kind === "points") {
+      const items = state.points[selectedKey] || [];
+      if (!items.length) return;
+      const [y, m, d] = selectedKey.split("-").map(Number);
+      targetDate = `${y + 1}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const pts = items.reduce((s, x) => s + Number(x.pts || 0), 0);
+      title = `Attendance Point Roll-Off (${pts} pt${pts === 1 ? "" : "s"})`;
+      details = `${pts} attendance point(s) from ${selectedKey} roll off today.`;
+    } else if (kind === "notes") {
+      const items = state.notes[selectedKey] || [];
+      if (!items.length) return;
+      title = items[0];
+      details = items.join(" | ");
+    }
+
+    const cleanDate = targetDate.replace(/-/g, "");
+    const [ny, nm, nd] = targetDate.split("-").map(Number);
+    const nextDt = new Date(Date.UTC(ny, nm - 1, nd + 1));
+    const nextStr = `${nextDt.getUTCFullYear()}${String(nextDt.getUTCMonth() + 1).padStart(2, "0")}${String(nextDt.getUTCDate()).padStart(2, "0")}`;
+
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Jersey Shore Plant Calendar//EN",
+      "BEGIN:VEVENT",
+      `UID:jsp-${kind}-${cleanDate}-${Date.now()}@jscalendar`,
+      `DTSTAMP:${cleanDate}T120000Z`,
+      `DTSTART;VALUE=DATE:${cleanDate}`,
+      `DTEND;VALUE=DATE:${nextStr}`,
+      `SUMMARY:${title.replace(/,/g, "\\,")}`,
+      `DESCRIPTION:${details.replace(/,/g, "\\,")}`,
+      "BEGIN:VALARM",
+      "TRIGGER:-PT15H",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Reminder",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `jersey-shore-${kind}-${targetDate}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   function exportBackup() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -2129,7 +2213,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v26.9
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27
 </footer>
 
 </body>
