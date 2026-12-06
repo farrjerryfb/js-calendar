@@ -951,11 +951,11 @@
   const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
-  const HOLIDAYS_BLUE = new Set(["2027-07-05","2027-07-06","2027-11-26","2027-12-24","2027-12-25","2027-12-26"]);
+    const HOLIDAYS_BLUE = new Set(["2027-07-05","2027-07-06","2027-11-26","2027-12-24","2027-12-25","2027-12-26"]);
   const HOLIDAYS_RED = new Set(["2027-01-01","2027-03-28","2027-05-31","2027-09-06","2027-11-25","2027-12-31"]);
-    const SHUTDOWN_DAYS = new Set(["2027-07-04","2027-07-07","2027-07-08","2027-07-09","2027-07-10","2027-07-11","2027-12-27","2027-12-28","2027-12-29","2027-12-30"]);
+  const SHUTDOWN_DAYS = new Set(["2027-07-04","2027-07-07","2027-07-08","2027-07-09","2027-07-10","2027-07-11","2027-12-27","2027-12-28","2027-12-29","2027-12-30"]);
 
-    const US_HOLIDAYS_2027 = {
+  const US_HOLIDAYS_2027 = {
     "2027-01-01": { short: "NEW YR", full: "New Year's Day" },
     "2027-01-18": { short: "MLK DAY", full: "Martin Luther King Jr. Day" },
     "2027-02-14": { short: "VALENTN", full: "Valentine's Day" },
@@ -968,6 +968,8 @@
     "2027-06-20": { short: "DAD'S", full: "Father's Day" },
     "2027-07-04": { short: "JULY 4", full: "Independence Day" },
     "2027-09-06": { short: "LABOR", full: "Labor Day" },
+    "2027-09-27": { short: "JERRY DAY", full: "🎂 Happy Birthday Jerry!" },
+
     "2027-10-11": { short: "COLUMBUS", full: "Columbus Day" },
     "2027-10-31": { short: "HALLOWN", full: "Halloween" },
     "2027-11-11": { short: "VETERANS", full: "Veterans Day" },
@@ -1250,12 +1252,20 @@
         const stack = document.createElement("div");
         stack.className = "tags-stack";
 
-        if (US_HOLIDAYS_2027[info.key]) {
+         
+                       const hasPersonalTags = ((state.otShifts[info.key] || []).length > 0 || (state.timeOff[info.key] || []).length > 0 || (state.points[info.key] || []).length > 0 || (state.notes[info.key] || []).length > 0);
+
+        if (US_HOLIDAYS_2027[info.key] && !(info.key === "2027-09-27" && hasPersonalTags)) {
           const hTag = document.createElement("span");
-          hTag.className = "day-tag us-hol-tag";
+          if (info.key === "2027-09-27") {
+            hTag.style.cssText = "font-size:0.44rem; font-weight:900; color:#ffffff; letter-spacing:0.2px; line-height:1.05; text-align:center;";
+          } else {
+            hTag.className = "day-tag us-hol-tag";
+          }
           hTag.textContent = US_HOLIDAYS_2027[info.key].short;
           stack.appendChild(hTag);
         }
+
 
         if (isPayday(m, d)) {
           const pTag = document.createElement("span");
@@ -1309,6 +1319,13 @@
         }
 
         if (stack.children.length > 0) cell.appendChild(stack);
+        if (info.key === "2027-09-27" && !hasPersonalTags) {
+          const cake = document.createElement("div");
+          cake.style.cssText = "font-size:0.74rem; line-height:1; margin-top:auto; padding-top:1px;";
+          cake.textContent = "🎂";
+          cell.appendChild(cake);
+        }
+
 
 
         cell.onclick = () => openDayModal(m, d, info);
@@ -2346,7 +2363,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.9
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v28
 </footer>
 
 </body>
