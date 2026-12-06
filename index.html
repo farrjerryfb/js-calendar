@@ -1760,18 +1760,23 @@ function openPointsModal() {
     renderBalances();
   }
 
-  function removeCarryPoint(idx) {
+    function removePointFromSummary(source, key, idx, rowUid) {
     if (!carryPtUnlocked) return;
-    if (pendingDelCarryIdx !== idx) {
-      pendingDelCarryIdx = idx;
+    if (pendingDelCarryIdx !== rowUid) {
+      pendingDelCarryIdx = rowUid;
       renderPointsModalList();
       return;
     }
-    state.carryPoints.splice(idx, 1);
+    if (source === "carry") {
+      state.carryPoints.splice(idx, 1);
+    } else if (state.points[key]) {
+      state.points[key].splice(idx, 1);
+      if (state.points[key].length === 0) delete state.points[key];
+    }
     pendingDelCarryIdx = null;
     saveState();
     renderPointsModalList();
-    renderBalances();
+    renderCalendar();
   }
 
   function renderPointsModalList() {
@@ -1785,17 +1790,27 @@ function openPointsModal() {
       listEl.innerHTML = `<div class="helper-tip">No attendance points logged yet.</div>`;
       return;
     }
-    listEl.innerHTML = sum.all.map(entry => {
+    listEl.innerHTML = sum.all.map((entry, rowUid) => {
       let delHtml = "";
-      if (carryPtUnlocked && entry.source === "carry") {
-        const isConf = pendingDelCarryIdx === entry.idx;
-        delHtml = `<button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="removeCarryPoint(${entry.idx})">${isConf ? "Tap Again to Confirm" : "Remove"}</button>`;
+      if (carryPtUnlocked) {
+        const isConf = pendingDelCarryIdx === rowUid;
+        delHtml = `<button class="del-btn ${isConf ? "confirm-red" : ""}" onclick="event.stopPropagation();removePointFromSummary('${entry.source}','${entry.key}',${entry.idx},${rowUid})">${isConf ? "Tap Again" : "Remove"}</button>`;
       }
       const status = entry.isExpired ? " (Rolled off)" : ` • Rolls off ${entry.rollOffText}`;
       const rTxt = entry.reason ? ` — ${entry.reason}` : "";
-      return `<div class="entry-item" style="${entry.isExpired ? "opacity:0.5;" : ""}"><span><strong>${entry.pts} pt${entry.pts === 1 ? "" : "s"}</strong> (${entry.date})${rTxt}<br><span style="font-size:0.74rem;color:#64748b;">${status}</span></span>${delHtml}</div>`;
+      let jumpAttr = "";
+      let tapHint = "";
+      if (entry.source === "day") {
+        const [y, m, d] = entry.key.split("-").map(Number);
+        jumpAttr = `onclick="document.getElementById('pointsModal').classList.remove('open');openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))" style="cursor:pointer;${entry.isExpired ? "opacity:0.5;" : ""}"`;
+        tapHint = ` <span style="font-size:0.72rem;color:#2563eb;">(Tap to open)</span>`;
+      } else {
+        jumpAttr = `style="${entry.isExpired ? "opacity:0.5;" : ""}"`;
+      }
+      return `<div class="entry-item" ${jumpAttr}><span><strong>${entry.pts} pt${entry.pts === 1 ? "" : "s"}</strong> (${entry.date})${tapHint}${rTxt}<br><span style="font-size:0.74rem;color:#64748b;">${status}</span></span>${delHtml}</div>`;
     }).join("");
   }
+
 
   function addOtShift() {
     if (!selectedKey) return;
@@ -2331,7 +2346,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.7
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.9
 </footer>
 
 </body>
