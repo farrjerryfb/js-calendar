@@ -169,11 +169,12 @@
       cursor: pointer;
     }
 
-       .balances-grid {
+        .balances-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
     }
+
 
 
     .bal-box {
@@ -856,6 +857,19 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="notesHistoryModal" onclick="if(event.target.id==='notesHistoryModal')closeNotesHistoryModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-date">Appointments &amp; Notes (2027)</div>
+        <div style="font-size:0.78rem;color:#64748b;" id="notesHistSubtitle"></div>
+      </div>
+      <button class="close-btn" onclick="closeNotesHistoryModal()">✕</button>
+    </div>
+    <div id="notesHistList"></div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="pointsModal" onclick="if(event.target.id==='pointsModal')closePointsModal()">
   <div class="modal">
     <div class="modal-header">
@@ -1164,7 +1178,18 @@
         <div class="bal-sub">${ptSum.nextRollOff ? `Off: ${ptSum.nextRollOff.replace(", 202", " '2")}` : "Tap to manage"}</div>
       </div>
     `;
-    grid.innerHTML = toHtml + ptBoxHtml;
+       let totalNotes = 0;
+    Object.values(state.notes || {}).forEach(arr => { totalNotes += arr.length; });
+
+    const noteBoxHtml = `
+      <div class="bal-box" onclick="openNotesHistoryModal()" style="cursor:pointer;border-color:#facc15;background:#fefce8;padding:8px 4px;">
+        <div class="bal-label" style="color:#854d0e;font-size:0.65rem;">NOTES / APPTS</div>
+        <div class="bal-val" style="color:#854d0e;">${totalNotes}</div>
+        <div class="bal-sub">${totalNotes > 0 ? "Tap to view" : "None yet"}</div>
+      </div>
+    `;
+    grid.innerHTML = toHtml + ptBoxHtml + noteBoxHtml;
+
   }
 
 
@@ -1487,7 +1512,7 @@
   }
 
   function closeAllModalsFromBack() {
-    ["dayModal", "balancesModal", "toHistoryModal", "pointsModal", "payModal", "summaryModal"].forEach(id => {
+    ["dayModal", "balancesModal", "toHistoryModal", "pointsModal", "payModal", "summaryModal", "notesHistoryModal",].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove("open");
     });
@@ -1666,7 +1691,40 @@
   function closeToHistoryModal() {
     document.getElementById("toHistoryModal").classList.remove("open");
   }
- 
+
+   function openNotesHistoryModal() {
+    const entries = [];
+    Object.entries(state.notes || {}).forEach(([dateKey, arr]) => {
+      arr.forEach(txt => {
+        entries.push({ dateKey, txt });
+      });
+    });
+
+    entries.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+    document.getElementById("notesHistSubtitle").textContent = `Total Saved: ${entries.length}`;
+
+    const listEl = document.getElementById("notesHistList");
+    if (entries.length === 0) {
+      listEl.innerHTML = `<div class="helper-tip">No appointments or notes saved yet for ${YEAR}.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(e => {
+        const [y, m, d] = e.dateKey.split("-").map(Number);
+        const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+        const label = `${wd}, ${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
+        const jumpFn = `closeNotesHistoryModal();openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))`;
+        return `<div class="entry-item" onclick="${jumpFn}" style="cursor:pointer;flex-direction:column;align-items:flex-start;gap:3px;"><span><strong>${label}</strong> <span style="font-size:0.74rem;color:#2563eb;">(Tap to open)</span></span><span>${e.txt}</span></div>`;
+      }).join("");
+    }
+
+    pushModalHistory();
+    document.getElementById("notesHistoryModal").classList.add("open");
+  }
+
+  function closeNotesHistoryModal() {
+    if (modalHistoryPushed) { history.back(); return; }
+    document.getElementById("notesHistoryModal").classList.remove("open");
+  }
+
 function openPointsModal() {
     carryPtUnlocked = false;
     pendingDelCarryIdx = null;
@@ -2273,7 +2331,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.4
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.6
 </footer>
 
 </body>
