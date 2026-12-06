@@ -1512,7 +1512,7 @@
   }
 
   function closeAllModalsFromBack() {
-    ["dayModal", "balancesModal", "toHistoryModal", "pointsModal", "payModal", "summaryModal", "notesHistoryModal",].forEach(id => {
+    ["dayModal", "balancesModal", "toHistoryModal", "pointsModal", "payModal", "summaryModal", "notesHistoryModal"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove("open");
     });
@@ -1678,7 +1678,7 @@
         const [y, m, d] = e.dateKey.split("-").map(Number);
         const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
         const label = `${wd}, ${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
-        const jumpFn = `closeToHistoryModal();openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))`;
+        const jumpFn = `document.getElementById('toHistoryModal').classList.remove('open');openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))`;
         return `<div class="entry-item" onclick="${jumpFn}" style="cursor:pointer;"><span><strong>${label}</strong> <span style="font-size:0.74rem;color:#2563eb;">(Tap to open)</span></span><span><strong>${e.hrs} hr${e.hrs === 1 ? "" : "s"}</strong></span></div>`;
       }).join("");
     }
@@ -1711,7 +1711,7 @@
         const [y, m, d] = e.dateKey.split("-").map(Number);
         const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
         const label = `${wd}, ${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
-        const jumpFn = `closeNotesHistoryModal();openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))`;
+        const jumpFn = `document.getElementById('notesHistoryModal').classList.remove('open');openDayModal(${m - 1},${d},getDayInfo(${m - 1},${d}))`;
         return `<div class="entry-item" onclick="${jumpFn}" style="cursor:pointer;flex-direction:column;align-items:flex-start;gap:3px;"><span><strong>${label}</strong> <span style="font-size:0.74rem;color:#2563eb;">(Tap to open)</span></span><span>${e.txt}</span></div>`;
       }).join("");
     }
@@ -2331,7 +2331,7 @@ renderPayRaisesList();
 </script>
 
 <footer style="text-align:center; padding:18px 12px 28px; color:#94a3b8; font-size:12px;">
-  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.6
+  2027 Jersey Shore Plant Calendar • Built by Jerry F. • v27.7
 </footer>
 
 </body>
